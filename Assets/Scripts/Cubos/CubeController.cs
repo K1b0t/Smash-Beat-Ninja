@@ -6,6 +6,19 @@ using UnityEngine.SceneManagement;
 public class CubeController : MonoBehaviour
 {
 
+    public enum CutDir
+    {
+        Horizontal,
+        Vertical
+    }
+
+    [Header("Configuración Visual y Corte")]
+    public CutDir Side = CutDir.Horizontal;
+    public SpriteRenderer spriteFlecha; // SpriteRenderer hijo del cubo
+    public Sprite spriteHorizontal;
+    public Sprite spriteVertical;
+
+
     [Header("Movimiento")]
     public float velocidad = 15.0f;
     public float PlayerOffset = 0.5f;
@@ -31,13 +44,20 @@ public class CubeController : MonoBehaviour
     private Vector3 moveDirection;
     private float lifetime = 10.0f;
 
-    public void Initialise(bool isTutorial = false)
+    public void Initialise(bool isTutorial = false, CutDir tipo = CutDir.Horizontal)
     {
         lifetime = 10.0f;
         isTutorialCube = isTutorial;
+        Side = tipo;
         pauseTrigger = false;
         yaProcesado = false;
-        //gameManager = GameManager.Instance;
+
+        if (spriteFlecha != null)
+        {
+            spriteFlecha.sprite = (Side == CutDir.Horizontal)
+                ? spriteHorizontal
+                : spriteVertical;
+        }
 
         if (Camera.main != null)
         {
@@ -71,11 +91,8 @@ public class CubeController : MonoBehaviour
         if (PauseManager.Instance != null && PauseManager.Instance.isPaused)
             return;
 
-        Vector3 target = transform.position + moveDirection;
-
         transform.Translate(moveDirection * Mathf.Abs(velocidad) * Time.deltaTime, Space.World);
 
-        // 1. Pausa del tutorial frente a la c�mara
         if (isTutorialCube && !pauseTrigger && cameraTransform != null)
         {
             distanceToCamera = Vector3.Distance(transform.position, cameraTransform.position);
@@ -91,7 +108,6 @@ public class CubeController : MonoBehaviour
             }
         }
 
-        // 2. Respaldo infalible de derrota por cercan�a al jugador
         if (playerTransform != null)
         {
             distanceToPlayer = Vector3.Distance(transform.position, playerTransform.position);
@@ -121,16 +137,27 @@ public class CubeController : MonoBehaviour
         }
         else if (other.CompareTag("Player") || other.GetComponentInParent<PlayerController>() != null)
         {
-            //GameScraper.Finish(100); // marcar el Score del jugador
             ActivarDerrota();
         }
     }
 
     public void ProcesarContactoMouse(MouseFollower.SwipeDirection direction)
     {
-        if (yaProcesado) return;
 
-        if (direction == MouseFollower.SwipeDirection.Horizontal)
+        if (yaProcesado || direction == MouseFollower.SwipeDirection.None) return;
+
+        bool NiceCut = false;
+
+        if (Side == CutDir.Horizontal)
+        {
+            NiceCut = (direction == MouseFollower.SwipeDirection.Horizontal);
+        }
+        else if (Side == CutDir.Vertical)
+        {
+            NiceCut = (direction == MouseFollower.SwipeDirection.Up || direction == MouseFollower.SwipeDirection.Down);
+        }
+
+        if (NiceCut)
         {
             yaProcesado = true;
 
@@ -138,10 +165,12 @@ public class CubeController : MonoBehaviour
             {
                 GameManager.Instance.AddScore(Score);
             }
-            //SoundManager.PlayRandomPitch("Slash"); //No permite que se corten los cubos, AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+
+            // SoundManager.PlayRandomPitch("Slash");
+
             CortarCubo();
         }
-        else if (direction == MouseFollower.SwipeDirection.Up)
+        else
         {
             yaProcesado = true;
             ActivarDerrota();
@@ -150,8 +179,11 @@ public class CubeController : MonoBehaviour
 
     private void ActivarDerrota()
     {
+        if (yaProcesado && !gameObject.activeSelf) return;
+        yaProcesado = true;
+
         Time.timeScale = 1f;
-        GameScraper.Finish(GameManager.Instance.CurrentScore); //por qué esto ya no permite que pierdas???
+        GameScraper.Finish(GameManager.Instance.CurrentScore); 
         SceneManager.LoadScene(escenaDerrota);
     }
 

@@ -2,22 +2,16 @@ using UnityEngine;
 
 public class CubeGenerator : MonoBehaviour
 {
-
     public CubeController cube;
-
     public float spawnTimer = 1.0f;
 
-    //Porcentajes normalizados del 0 al 1, 1 = 100%, 0.9 = 90%, etc.
     [SerializeField, Range(0, 1)]
     private float spawnTimerDecreasePercent = 0.25f;
 
     [SerializeField, Range(0, 1)]
-    //valor mínimo que pude tener el spawnTimer
     private float minSpawnTimer = 0.2f;
 
-    //el valor que se le restará a spawn timer para acelerar el spawn de los cubos
     private float decreaseFactor;
-
     private float timer = 0.0f;
     private bool firstCubeSpawned = false;
 
@@ -31,7 +25,6 @@ public class CubeGenerator : MonoBehaviour
 
     void Update()
     {
-
         if (PauseManager.Instance != null && PauseManager.Instance.isPaused)
             return;
 
@@ -46,19 +39,17 @@ public class CubeGenerator : MonoBehaviour
 
     public void DecreaseSpawnTime()
     {
-        //spawnTimer = spawnTimer - decreaseFactor;
         spawnTimer -= decreaseFactor;
         spawnTimer = Mathf.Clamp(spawnTimer, minSpawnTimer, float.MaxValue);
     }
 
-    // Update is called once per frame
     void SpawnCube()
     {
         CubeController instance = ObjectPooler.DequeueObject<CubeController>("Cube");
+        if (instance == null) return;
 
         Vector3 randomPos = (Random.insideUnitSphere * radius) + transform.position;
         Vector3 spawnPos = new Vector3(randomPos.x, randomPos.y, transform.position.z);
-
 
         instance.transform.position = spawnPos;
         instance.transform.rotation = transform.rotation;
@@ -66,7 +57,11 @@ public class CubeGenerator : MonoBehaviour
         bool isTutorial = !firstCubeSpawned;
         firstCubeSpawned = true;
 
-        instance.Initialise(isTutorial);
+        CubeController.CutDir tipoElegido = isTutorial
+            ? CubeController.CutDir.Horizontal
+            : (Random.value > 0.5f ? CubeController.CutDir.Horizontal : CubeController.CutDir.Vertical);
+
+        instance.Initialise(isTutorial, tipoElegido);
         instance.gameObject.SetActive(true);
     }
 
