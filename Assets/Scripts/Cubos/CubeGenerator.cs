@@ -45,7 +45,16 @@ public class CubeGenerator : MonoBehaviour
 
     void SpawnCube()
     {
-        CubeController instance = ObjectPooler.DequeueObject<CubeController>("Cube");
+        bool isTutorial = !firstCubeSpawned;
+        firstCubeSpawned = true;
+
+        CubeController.CutDir tipoElegido = isTutorial
+            ? CubeController.CutDir.Horizontal
+            : (Random.value > 0.5f ? CubeController.CutDir.Horizontal : CubeController.CutDir.Vertical);
+
+        string poolKey = (tipoElegido == CubeController.CutDir.Vertical) ? "Cube 1" : "Cube";
+
+        CubeController instance = ObjectPooler.DequeueObject<CubeController>(poolKey);
         if (instance == null) return;
 
         Vector3 randomPos = (Random.insideUnitSphere * radius) + transform.position;
@@ -54,14 +63,7 @@ public class CubeGenerator : MonoBehaviour
         instance.transform.position = spawnPos;
         instance.transform.rotation = transform.rotation;
 
-        bool isTutorial = !firstCubeSpawned;
-        firstCubeSpawned = true;
-
-        CubeController.CutDir tipoElegido = isTutorial
-            ? CubeController.CutDir.Horizontal
-            : (Random.value > 0.5f ? CubeController.CutDir.Horizontal : CubeController.CutDir.Vertical);
-
-        instance.Initialise(isTutorial, tipoElegido);
+        instance.Initialise(isTutorial, tipoElegido, poolKey);
         instance.gameObject.SetActive(true);
     }
 

@@ -14,12 +14,17 @@ public class GameManager : MonoBehaviour
     public int CurrentScore { get; private set; }
     public int HighScore { get; private set; }
 
+    [Header("Lives System")]
+    public int maxLives = 3;
+    public int CurrentLives { get; private set; }
+    public string defeatSceneName = "GameOver";
+
     public PlayerController Player;
     public CubeController cubePrefab;
+    public CubeController cube1Prefab;
 
-    [SerializeField] private float timeToAccelerateCubes = 10f; 
+    [SerializeField] private float timeToAccelerateCubes = 10f;
     [SerializeField] private float timerToAccelerateCubes = 0;
-
 
     private List<CubeGenerator> cubeGenerators = new List<CubeGenerator>();
 
@@ -48,11 +53,13 @@ public class GameManager : MonoBehaviour
     private void Start()
     {
         ResetScore();
+        ResetLives();
     }
 
     private void SetupPool()
     {
         ObjectPooler.SetupPool(cubePrefab, 10, "Cube");
+        ObjectPooler.SetupPool(cube1Prefab, 10, "Cube 1");
     }
 
     public void AddScore(int points)
@@ -73,6 +80,35 @@ public class GameManager : MonoBehaviour
         CurrentScore = 0;
         ReflectScore(CurrentScore);
         ReflectHScore(HighScore);
+    }
+
+    public void ResetLives()
+    {
+        CurrentLives = maxLives;
+        if (CameraDamageFeedback.Instance != null)
+        {
+            CameraDamageFeedback.Instance.ResetFeedback();
+        }
+    }
+
+    public void LoseLife(string sceneOnDefeat = null)
+    {
+        if (CurrentLives <= 0) return;
+
+        CurrentLives--;
+
+        if (CameraDamageFeedback.Instance != null)
+        {
+            CameraDamageFeedback.Instance.PlayDamageFeedback(CurrentLives, maxLives);
+        }
+
+        if (CurrentLives <= 0)
+        {
+            Time.timeScale = 1f;
+            GameScraper.Finish(CurrentScore);
+            string targetScene = string.IsNullOrEmpty(sceneOnDefeat) ? defeatSceneName : sceneOnDefeat;
+            SceneManager.LoadScene(targetScene);
+        }
     }
 
     public void ReflectScore(float scoreToDisplay)
@@ -124,7 +160,6 @@ public class GameManager : MonoBehaviour
             Player = player;
         }
 
-
         cubeGenerators.Clear();
         CubeGenerator[] foundGenerators = FindObjectsByType<CubeGenerator>(FindObjectsSortMode.None);
         foreach (var gen in foundGenerators)
@@ -138,6 +173,7 @@ public class GameManager : MonoBehaviour
         timerToAccelerateCubes = 0;
 
         ResetScore();
+        ResetLives();
         SetupPool();
     }
 }

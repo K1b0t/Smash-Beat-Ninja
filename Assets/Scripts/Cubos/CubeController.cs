@@ -1,3 +1,4 @@
+using DG.Tweening;
 using DG.Tweening.Core.Easing;
 using Monou;
 using UnityEngine;
@@ -5,7 +6,6 @@ using UnityEngine.SceneManagement;
 
 public class CubeController : MonoBehaviour
 {
-
     public enum CutDir
     {
         Horizontal,
@@ -18,6 +18,10 @@ public class CubeController : MonoBehaviour
     public Sprite spriteHorizontal;
     public Sprite spriteVertical;
 
+    [Header("Efecto al Cortar (Volar Hacia Atrás)")]
+    public float flyBackDuration = 0.18f;
+    public float flyBackDistance = 4.0f;
+    public float flyBackSpinSpeed = 540f;
 
     [Header("Movimiento")]
     public float velocidad = 15.0f;
@@ -35,6 +39,8 @@ public class CubeController : MonoBehaviour
     private bool isTutorialCube = false;
     private bool pauseTrigger = false;
     private bool yaProcesado = false;
+    private bool isFlyingBack = false;
+    private string poolKey = "Cube";
 
     [Header("Puntaje")]
     public int Score = 1;
@@ -44,13 +50,16 @@ public class CubeController : MonoBehaviour
     private Vector3 moveDirection;
     private float lifetime = 10.0f;
 
-    public void Initialise(bool isTutorial = false, CutDir tipo = CutDir.Horizontal)
+    public void Initialise(bool isTutorial = false, CutDir tipo = CutDir.Horizontal, string key = "Cube")
     {
         lifetime = 10.0f;
         isTutorialCube = isTutorial;
         Side = tipo;
+        poolKey = string.IsNullOrEmpty(key) ? "Cube" : key;
         pauseTrigger = false;
         yaProcesado = false;
+        isFlyingBack = false;
+        transform.localScale = Vector3.one;
 
         if (spriteFlecha != null)
         {
@@ -91,6 +100,9 @@ public class CubeController : MonoBehaviour
         if (PauseManager.Instance != null && PauseManager.Instance.isPaused)
             return;
 
+        if (isFlyingBack)
+            return;
+
         transform.Translate(moveDirection * Mathf.Abs(velocidad) * Time.deltaTime, Space.World);
 
         if (isTutorialCube && !pauseTrigger && cameraTransform != null)
@@ -113,19 +125,21 @@ public class CubeController : MonoBehaviour
             distanceToPlayer = Vector3.Distance(transform.position, playerTransform.position);
             if (distanceToPlayer <= distanciaDerrota)
             {
-                ActivarDerrota();
+                RegistrarFallo();
             }
         }
 
         lifetime -= Time.deltaTime;
         if (lifetime < 0.0f)
         {
-            ObjectPooler.EnqueueObject(this, "Cube");
+            ObjectPooler.EnqueueObject(this, poolKey);
         }
     }
 
     private void OnTriggerEnter(Collider other)
     {
+        if (isFlyingBack) return;
+
         if (other.gameObject.name == "Mouse_Track" || other.CompareTag("MouseTrack"))
         {
             MouseFollower follower = other.GetComponent<MouseFollower>();
@@ -137,14 +151,13 @@ public class CubeController : MonoBehaviour
         }
         else if (other.CompareTag("Player") || other.GetComponentInParent<PlayerController>() != null)
         {
-            ActivarDerrota();
+            RegistrarFallo();
         }
     }
 
     public void ProcesarContactoMouse(MouseFollower.SwipeDirection direction)
     {
-
-        if (yaProcesado || direction == MouseFollower.SwipeDirection.None) return;
+        if (yaProcesado || isFlyingBack || direction == MouseFollower.SwipeDirection.None) return;
 
         bool NiceCut = false;
 
@@ -166,25 +179,47 @@ public class CubeController : MonoBehaviour
                 GameManager.Instance.AddScore(Score);
             }
 
+            if (CameraDamageFeedback.Instance != null)
+            {
+                CameraDamageFeedback.Instance.PlayGoodCutFeedback();
+            }
+
             // SoundManager.PlayRandomPitch("Slash");
 
             CortarCubo();
         }
         else
         {
-            yaProcesado = true;
-            ActivarDerrota();
+            RegistrarFallo();
         }
     }
 
-    private void ActivarDerrota()
+    private void RegistrarFallo()
     {
-        if (yaProcesado && !gameObject.activeSelf) return;
+        if (yaProcesado || isFlyingBack) return;
         yaProcesado = true;
 
-        Time.timeScale = 1f;
-        GameScraper.Finish(GameManager.Instance.CurrentScore); 
-        SceneManager.LoadScene(escenaDerrota);
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.LoseLife(escenaDerrota);
+        }
+        else
+        {
+            Time.timeScale = 1f;
+            GameScraper.Finish(0);
+            SceneManager.LoadScene(escenaDerrota);
+        }
+
+        if (isTutorialCube)
+        {
+            isTutorialCube = false;
+            if (PauseManager.Instance != null)
+            {
+                PauseManager.Instance.CompleteTutorial();
+            }
+        }
+
+        ObjectPooler.EnqueueObject(this, poolKey);
     }
 
     public void CortarCubo()
@@ -198,6 +233,28 @@ public class CubeController : MonoBehaviour
             }
         }
 
-        ObjectPooler.EnqueueObject(this, "Cube");
+        if (isFlyingBack) return;
+        isFlyingBack = true;
+
+        Vector3 backDir = moveDirection.sqrMagnitude > 0.001f
+            ? -moveDirection.normalized
+            : -transform.forward;
+
+        Vector3 targetPos = transform.position + backDir * flyBackDistance;
+        Vector3 spinEuler = new Vector3(
+            Random.Range(-1f, 1f),
+            Random.Range(-1f, 1f),
+            Random.Range(-1f, 1f)
+        ).normalized * (flyBackSpinSpeed * flyBackDuration);
+
+        transform.DOMove(targetPos, flyBackDuration).SetEase(Ease.OutQuad).SetUpdate(true);
+        transform.DORotate(spinEuler, flyBackDuration, RotateMode.LocalAxisAdd)
+            .SetEase(Ease.OutQuad)
+            .SetUpdate(true)
+            .OnComplete(() =>
+            {
+                isFlyingBack = false;
+                ObjectPooler.EnqueueObject(this, poolKey);
+            });
     }
 }

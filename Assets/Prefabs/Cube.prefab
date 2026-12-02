@@ -70,7 +70,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: bf98a712dbb46f84da843145e0939cab, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -131,6 +131,9 @@ MonoBehaviour:
   spriteFlecha: {fileID: 1177558757338811913}
   spriteHorizontal: {fileID: 21300000, guid: 4b955eaadede3884db786b63e803fa34, type: 3}
   spriteVertical: {fileID: 21300000, guid: 3d67b689c8051fe40898640b4bb912f0, type: 3}
+  flyBackDuration: 0.6
+  flyBackDistance: 11.7
+  flyBackSpinSpeed: 967.8
   velocidad: 15
   PlayerOffset: 0.5
   distanceToPlayer: 0
