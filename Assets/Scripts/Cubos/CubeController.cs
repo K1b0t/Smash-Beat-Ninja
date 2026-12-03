@@ -18,6 +18,13 @@ public class CubeController : MonoBehaviour
     public Sprite spriteHorizontal;
     public Sprite spriteVertical;
 
+    [Header("Tolerancia de Corte")]
+    [Tooltip("Permite cortes diagonales hacia arriba y un pequeño margen de gracia en cortes verticales")]
+    public bool allowUpwardDiagonalOnVertical = true;
+
+    [Tooltip("Tiempo en segundos para recordar la última dirección válida si el trazo pasa a None justo al impactar")]
+    public float directionGraceWindow = 0.08f;
+
     [Header("Efecto al Cortar (Volar Hacia Atrás)")]
     public float flyBackDuration = 0.18f;
     public float flyBackDistance = 4.0f;
@@ -42,6 +49,9 @@ public class CubeController : MonoBehaviour
     private bool isFlyingBack = false;
     private string poolKey = "Cube";
 
+    private MouseFollower.SwipeDirection lastValidDirection = MouseFollower.SwipeDirection.None;
+    private float lastDirectionTime = -10f;
+
     [Header("Puntaje")]
     public int Score = 1;
 
@@ -59,6 +69,8 @@ public class CubeController : MonoBehaviour
         pauseTrigger = false;
         yaProcesado = false;
         isFlyingBack = false;
+        lastValidDirection = MouseFollower.SwipeDirection.None;
+        lastDirectionTime = -10f;
         transform.localScale = Vector3.one;
 
         if (spriteFlecha != null)
@@ -155,19 +167,54 @@ public class CubeController : MonoBehaviour
         }
     }
 
+    private bool IsVerticalOrUpwardDiagonal(MouseFollower.SwipeDirection direction)
+    {
+        if (direction == MouseFollower.SwipeDirection.Up || direction == MouseFollower.SwipeDirection.Down)
+        {
+            return true;
+        }
+
+        if (allowUpwardDiagonalOnVertical)
+        {
+            string dirName = direction.ToString();
+            if (dirName.Contains("Up") || dirName.Contains("Vertical"))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public void ProcesarContactoMouse(MouseFollower.SwipeDirection direction)
     {
-        if (yaProcesado || isFlyingBack || direction == MouseFollower.SwipeDirection.None) return;
+        if (yaProcesado || isFlyingBack) return;
+
+        MouseFollower.SwipeDirection effectiveDirection = direction;
+
+        if (direction != MouseFollower.SwipeDirection.None)
+        {
+            lastValidDirection = direction;
+            lastDirectionTime = Time.unscaledTime;
+        }
+        else if ((Time.unscaledTime - lastDirectionTime) <= directionGraceWindow && lastValidDirection != MouseFollower.SwipeDirection.None)
+        {
+            effectiveDirection = lastValidDirection;
+        }
+        else
+        {
+            return;
+        }
 
         bool NiceCut = false;
 
         if (Side == CutDir.Horizontal)
         {
-            NiceCut = (direction == MouseFollower.SwipeDirection.Horizontal);
+            NiceCut = (effectiveDirection == MouseFollower.SwipeDirection.Horizontal);
         }
         else if (Side == CutDir.Vertical)
         {
-            NiceCut = (direction == MouseFollower.SwipeDirection.Up || direction == MouseFollower.SwipeDirection.Down);
+            NiceCut = IsVerticalOrUpwardDiagonal(effectiveDirection);
         }
 
         if (NiceCut)
