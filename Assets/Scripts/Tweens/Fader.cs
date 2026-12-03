@@ -26,7 +26,16 @@ public class Fader : MonoBehaviour
 
     public void FadeIn()
     {
-        fadeImage.raycastTarget = true; // Bloquea clics mientras oscurece
-        fadeImage.DOFade(1, fadeTime).OnComplete(() => onFadeInEvent?.Invoke());
+        if (fadeImage == null)
+        {
+            onFadeInEvent?.Invoke();
+            return;
+        }
+
+        fadeImage.DOKill();
+        fadeImage.raycastTarget = true;
+        fadeImage.DOFade(1f, fadeTime)
+            .SetUpdate(true)
+            .OnComplete(() => onFadeInEvent?.Invoke());
     }
 }

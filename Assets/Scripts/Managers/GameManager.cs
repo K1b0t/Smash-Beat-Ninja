@@ -1,8 +1,10 @@
 using System.Collections.Generic;
+using DG.Tweening;
 using Monou;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class GameManager : MonoBehaviour
 {
@@ -19,6 +21,10 @@ public class GameManager : MonoBehaviour
     public int CurrentLives { get; private set; }
     public string defeatSceneName = "GameOver";
 
+    [Header("Fade a Derrota")]
+    public float defeatFadeDuration = 0.5f;
+    public Image defeatFadeImage;
+
     public PlayerController Player;
     public CubeController cubePrefab;
     public CubeController cube1Prefab;
@@ -27,6 +33,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float timerToAccelerateCubes = 0;
 
     private List<CubeGenerator> cubeGenerators = new List<CubeGenerator>();
+    private bool isFadingToDefeat = false;
 
     public static GameManager Instance => m_instance;
     private static GameManager m_instance;
@@ -41,6 +48,11 @@ public class GameManager : MonoBehaviour
         }
         else if (m_instance != this)
         {
+            if (m_instance.cubePrefab == null && cubePrefab != null)
+                m_instance.cubePrefab = cubePrefab;
+            if (m_instance.cube1Prefab == null && cube1Prefab != null)
+                m_instance.cube1Prefab = cube1Prefab;
+
             Destroy(gameObject);
             return;
         }
@@ -58,12 +70,17 @@ public class GameManager : MonoBehaviour
 
     private void SetupPool()
     {
-        ObjectPooler.SetupPool(cubePrefab, 10, "Cube");
-        ObjectPooler.SetupPool(cube1Prefab, 10, "Cube 1");
+        if (cubePrefab != null)
+            ObjectPooler.SetupPool(cubePrefab, 10, "Cube");
+
+        if (cube1Prefab != null)
+            ObjectPooler.SetupPool(cube1Prefab, 10, "Cube 1");
     }
 
     public void AddScore(int points)
     {
+        if (isFadingToDefeat) return;
+
         CurrentScore += points;
         ReflectScore(CurrentScore);
 
@@ -84,7 +101,10 @@ public class GameManager : MonoBehaviour
 
     public void ResetLives()
     {
+        isFadingToDefeat = false;
+        Time.timeScale = 1f;
         CurrentLives = maxLives;
+
         if (CameraDamageFeedback.Instance != null)
         {
             CameraDamageFeedback.Instance.ResetFeedback();
@@ -93,7 +113,7 @@ public class GameManager : MonoBehaviour
 
     public void LoseLife(string sceneOnDefeat = null)
     {
-        if (CurrentLives <= 0) return;
+        if (CurrentLives <= 0 || isFadingToDefeat) return;
 
         CurrentLives--;
 
@@ -104,11 +124,40 @@ public class GameManager : MonoBehaviour
 
         if (CurrentLives <= 0)
         {
-            Time.timeScale = 1f;
-            GameScraper.Finish(CurrentScore);
+            isFadingToDefeat = true;
             string targetScene = string.IsNullOrEmpty(sceneOnDefeat) ? defeatSceneName : sceneOnDefeat;
-            SceneManager.LoadScene(targetScene);
+
+            Fader fader = FindFirstObjectByType<Fader>();
+            if (fader != null && fader.fadeImage != null)
+            {
+                fader.fadeTime = defeatFadeDuration;
+                fader.onFadeInEvent.RemoveAllListeners();
+                fader.onFadeInEvent.AddListener(() => CargarEscenaDerrota(targetScene));
+                fader.FadeIn();
+            }
+            else if (defeatFadeImage != null)
+            {
+                defeatFadeImage.DOKill();
+                defeatFadeImage.raycastTarget = true;
+                Color c = defeatFadeImage.color;
+                c.a = 0f;
+                defeatFadeImage.color = c;
+                defeatFadeImage.DOFade(1f, defeatFadeDuration)
+                    .SetUpdate(true)
+                    .OnComplete(() => CargarEscenaDerrota(targetScene));
+            }
+            else
+            {
+                CargarEscenaDerrota(targetScene);
+            }
         }
+    }
+
+    private void CargarEscenaDerrota(string targetScene)
+    {
+        Time.timeScale = 1f;
+        GameScraper.Finish(CurrentScore);
+        SceneManager.LoadScene(targetScene);
     }
 
     public void ReflectScore(float scoreToDisplay)
@@ -125,6 +174,7 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
+        if (isFadingToDefeat) return;
         CubeTimer();
     }
 
@@ -154,6 +204,8 @@ public class GameManager : MonoBehaviour
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        isFadingToDefeat = false;
+
         PlayerController player = FindFirstObjectByType<PlayerController>();
         if (player != null)
         {

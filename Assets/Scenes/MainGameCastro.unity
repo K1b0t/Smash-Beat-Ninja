@@ -647,7 +647,7 @@ MonoBehaviour:
   cube: {fileID: 4541278996414865474, guid: cbfceb6ee4d4ca54c9677874fee900f4, type: 3}
   spawnTimer: 4
   spawnTimerDecreasePercent: 0.25
-  minSpawnTimer: 0.5
+  minSpawnTimer: 0.545
   radius: 7
 --- !u!1 &913819734
 GameObject:
@@ -1243,6 +1243,8 @@ MonoBehaviour:
   HScoreText: {fileID: 1028540332}
   maxLives: 3
   defeatSceneName: GameOver
+  defeatFadeDuration: 0.5
+  defeatFadeImage: {fileID: 0}
   Player: {fileID: 0}
   cubePrefab: {fileID: 4541278996414865474, guid: cbfceb6ee4d4ca54c9677874fee900f4, type: 3}
   cube1Prefab: {fileID: 4541278996414865474, guid: 9f3c3385f39938b478e0dd8a6fd22cb7, type: 3}
