@@ -1,5 +1,4 @@
 using DG.Tweening;
-using DG.Tweening.Core.Easing;
 using Monou;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -19,16 +18,25 @@ public class CubeController : MonoBehaviour
     public Sprite spriteVertical;
 
     [Header("Tolerancia de Corte")]
-    [Tooltip("Permite cortes diagonales hacia arriba y un pequeño margen de gracia en cortes verticales")]
+    [Tooltip("Permite cortes hacia arriba y diagonales ascendentes en aliens verticales")]
     public bool allowUpwardDiagonalOnVertical = true;
 
-    [Tooltip("Tiempo en segundos para recordar la última dirección válida si el trazo pasa a None justo al impactar")]
+    [Tooltip("Ventana en segundos para reutilizar la última dirección válida si el trazo pasa a None justo al impactar")]
     public float directionGraceWindow = 0.08f;
 
-    [Header("Efecto al Cortar (Volar Hacia Atrás)")]
-    public float flyBackDuration = 0.18f;
+    [Header("Efecto al Salir / Morir (Volar Hacia Atrás + Fade)")]
+    public float flyBackDuration = 0.22f;
     public float flyBackDistance = 4.0f;
     public float flyBackSpinSpeed = 540f;
+
+    [Tooltip("Duración del desvanecimiento gradual al desaparecer")]
+    public float fadeDuration = 0.22f;
+
+    [Tooltip("Alpha inicial al empezar a desvanecerse (1 = opaco)")]
+    [Range(0f, 1f)] public float fadeStartAlpha = 1f;
+
+    [Tooltip("Alpha final al terminar de desvanecerse (0 = transparente para desaparecer)")]
+    [Range(0f, 1f)] public float fadeEndAlpha = 0f;
 
     [Header("Movimiento")]
     public float velocidad = 15.0f;
@@ -46,7 +54,7 @@ public class CubeController : MonoBehaviour
     private bool isTutorialCube = false;
     private bool pauseTrigger = false;
     private bool yaProcesado = false;
-    private bool isFlyingBack = false;
+    private bool isExiting = false;
     private string poolKey = "Cube";
 
     private MouseFollower.SwipeDirection lastValidDirection = MouseFollower.SwipeDirection.None;
@@ -60,18 +68,32 @@ public class CubeController : MonoBehaviour
     private Vector3 moveDirection;
     private float lifetime = 10.0f;
 
+    private Renderer[] cachedRenderers;
+    private Tween moveTween;
+    private Tween rotateTween;
+    private Tween[] fadeTweens;
+
+    private void Awake()
+    {
+        cachedRenderers = GetComponentsInChildren<Renderer>(true);
+    }
+
     public void Initialise(bool isTutorial = false, CutDir tipo = CutDir.Horizontal, string key = "Cube")
     {
+        KillActiveTweens();
+
         lifetime = 10.0f;
         isTutorialCube = isTutorial;
         Side = tipo;
         poolKey = string.IsNullOrEmpty(key) ? "Cube" : key;
         pauseTrigger = false;
         yaProcesado = false;
-        isFlyingBack = false;
+        isExiting = false;
         lastValidDirection = MouseFollower.SwipeDirection.None;
         lastDirectionTime = -10f;
         transform.localScale = Vector3.one;
+
+        SetAllRenderersAlpha(1f);
 
         if (spriteFlecha != null)
         {
@@ -112,7 +134,7 @@ public class CubeController : MonoBehaviour
         if (PauseManager.Instance != null && PauseManager.Instance.isPaused)
             return;
 
-        if (isFlyingBack)
+        if (isExiting)
             return;
 
         transform.Translate(moveDirection * Mathf.Abs(velocidad) * Time.deltaTime, Space.World);
@@ -137,7 +159,7 @@ public class CubeController : MonoBehaviour
             distanceToPlayer = Vector3.Distance(transform.position, playerTransform.position);
             if (distanceToPlayer <= distanciaDerrota)
             {
-                RegistrarFallo();
+                RegistrarFallo(withExitAnimation: false);
             }
         }
 
@@ -150,7 +172,7 @@ public class CubeController : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (isFlyingBack) return;
+        if (isExiting) return;
 
         if (other.gameObject.name == "Mouse_Track" || other.CompareTag("MouseTrack"))
         {
@@ -163,7 +185,7 @@ public class CubeController : MonoBehaviour
         }
         else if (other.CompareTag("Player") || other.GetComponentInParent<PlayerController>() != null)
         {
-            RegistrarFallo();
+            RegistrarFallo(withExitAnimation: false);
         }
     }
 
@@ -188,7 +210,7 @@ public class CubeController : MonoBehaviour
 
     public void ProcesarContactoMouse(MouseFollower.SwipeDirection direction)
     {
-        if (yaProcesado || isFlyingBack) return;
+        if (yaProcesado || isExiting) return;
 
         MouseFollower.SwipeDirection effectiveDirection = direction;
 
@@ -237,14 +259,17 @@ public class CubeController : MonoBehaviour
         }
         else
         {
-            RegistrarFallo();
+            // Swing erróneo: resta vida pero también hace la animación de retroceso + fade out
+            RegistrarFallo(withExitAnimation: true);
         }
     }
 
-    private void RegistrarFallo()
+    private void RegistrarFallo(bool withExitAnimation = false)
     {
-        if (yaProcesado || isFlyingBack) return;
+        if (yaProcesado || isExiting) return;
         yaProcesado = true;
+
+        CompletarTutorialSiAplica();
 
         if (GameManager.Instance != null)
         {
@@ -257,19 +282,26 @@ public class CubeController : MonoBehaviour
             SceneManager.LoadScene(escenaDerrota);
         }
 
-        if (isTutorialCube)
+        if (withExitAnimation)
         {
-            isTutorialCube = false;
-            if (PauseManager.Instance != null)
-            {
-                PauseManager.Instance.CompleteTutorial();
-            }
+            IniciarAnimacionSalida();
         }
-
-        ObjectPooler.EnqueueObject(this, poolKey);
+        else
+        {
+            ObjectPooler.EnqueueObject(this, poolKey);
+        }
     }
 
     public void CortarCubo()
+    {
+        if (isExiting) return;
+        yaProcesado = true;
+
+        CompletarTutorialSiAplica();
+        IniciarAnimacionSalida();
+    }
+
+    private void CompletarTutorialSiAplica()
     {
         if (isTutorialCube)
         {
@@ -279,9 +311,14 @@ public class CubeController : MonoBehaviour
                 PauseManager.Instance.CompleteTutorial();
             }
         }
+    }
 
-        if (isFlyingBack) return;
-        isFlyingBack = true;
+    private void IniciarAnimacionSalida()
+    {
+        if (isExiting) return;
+        isExiting = true;
+
+        KillActiveTweens();
 
         Vector3 backDir = moveDirection.sqrMagnitude > 0.001f
             ? -moveDirection.normalized
@@ -294,14 +331,106 @@ public class CubeController : MonoBehaviour
             Random.Range(-1f, 1f)
         ).normalized * (flyBackSpinSpeed * flyBackDuration);
 
-        transform.DOMove(targetPos, flyBackDuration).SetEase(Ease.OutQuad).SetUpdate(true);
-        transform.DORotate(spinEuler, flyBackDuration, RotateMode.LocalAxisAdd)
+        moveTween = transform.DOMove(targetPos, flyBackDuration)
             .SetEase(Ease.OutQuad)
-            .SetUpdate(true)
-            .OnComplete(() =>
+            .SetUpdate(true);
+
+        rotateTween = transform.DORotate(spinEuler, flyBackDuration, RotateMode.LocalAxisAdd)
+            .SetEase(Ease.OutQuad)
+            .SetUpdate(true);
+
+        StartFadeOut();
+
+        float totalWaitTime = Mathf.Max(flyBackDuration, fadeDuration);
+        DOVirtual.DelayedCall(totalWaitTime, () =>
+        {
+            isExiting = false;
+            SetAllRenderersAlpha(1f);
+            ObjectPooler.EnqueueObject(this, poolKey);
+        }).SetUpdate(true);
+    }
+
+    private void StartFadeOut()
+    {
+        if (cachedRenderers == null || cachedRenderers.Length == 0) return;
+
+        fadeTweens = new Tween[cachedRenderers.Length];
+
+        for (int i = 0; i < cachedRenderers.Length; i++)
+        {
+            Renderer rend = cachedRenderers[i];
+            if (rend == null) continue;
+
+            if (rend is SpriteRenderer sr)
             {
-                isFlyingBack = false;
-                ObjectPooler.EnqueueObject(this, poolKey);
-            });
+                Color c = sr.color;
+                c.a = fadeStartAlpha;
+                sr.color = c;
+                fadeTweens[i] = sr.DOFade(fadeEndAlpha, fadeDuration).SetUpdate(true);
+            }
+            else if (rend.material != null && rend.material.HasProperty("_Color"))
+            {
+                Color c = rend.material.color;
+                c.a = fadeStartAlpha;
+                rend.material.color = c;
+                fadeTweens[i] = rend.material.DOFade(fadeEndAlpha, fadeDuration).SetUpdate(true);
+            }
+            else if (rend.material != null && rend.material.HasProperty("_BaseColor"))
+            {
+                Color c = rend.material.GetColor("_BaseColor");
+                c.a = fadeStartAlpha;
+                rend.material.SetColor("_BaseColor", c);
+                fadeTweens[i] = rend.material.DOFade(fadeEndAlpha, fadeDuration).SetUpdate(true);
+            }
+        }
+    }
+
+    private void SetAllRenderersAlpha(float alpha)
+    {
+        if (cachedRenderers == null) return;
+
+        for (int i = 0; i < cachedRenderers.Length; i++)
+        {
+            Renderer rend = cachedRenderers[i];
+            if (rend == null) continue;
+
+            if (rend is SpriteRenderer sr)
+            {
+                Color c = sr.color;
+                c.a = alpha;
+                sr.color = c;
+            }
+            else if (rend.material != null && rend.material.HasProperty("_Color"))
+            {
+                Color c = rend.material.color;
+                c.a = alpha;
+                rend.material.color = c;
+            }
+            else if (rend.material != null && rend.material.HasProperty("_BaseColor"))
+            {
+                Color c = rend.material.GetColor("_BaseColor");
+                c.a = alpha;
+                rend.material.SetColor("_BaseColor", c);
+            }
+        }
+    }
+
+    private void KillActiveTweens()
+    {
+        moveTween?.Kill();
+        rotateTween?.Kill();
+
+        if (fadeTweens != null)
+        {
+            for (int i = 0; i < fadeTweens.Length; i++)
+            {
+                fadeTweens[i]?.Kill();
+            }
+        }
+    }
+
+    private void OnDisable()
+    {
+        KillActiveTweens();
     }
 }
