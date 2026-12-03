@@ -37,6 +37,7 @@ public class GameManager : MonoBehaviour
 
     public static GameManager Instance => m_instance;
     private static GameManager m_instance;
+    public int LastRunScore { get; private set; }
 
     private void Awake()
     {
@@ -157,6 +158,9 @@ public class GameManager : MonoBehaviour
     {
         Time.timeScale = 1f;
         GameScraper.Finish(CurrentScore);
+        LastRunScore = CurrentScore;
+        PlayerPrefs.SetInt("LastScore", LastRunScore);
+        PlayerPrefs.Save();
         SceneManager.LoadScene(targetScene);
     }
 

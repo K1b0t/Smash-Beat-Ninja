@@ -647,7 +647,7 @@ MonoBehaviour:
   cube: {fileID: 4541278996414865474, guid: cbfceb6ee4d4ca54c9677874fee900f4, type: 3}
   spawnTimer: 4
   spawnTimerDecreasePercent: 0.25
-  minSpawnTimer: 0.545
+  minSpawnTimer: 0.544
   radius: 7
 --- !u!1 &913819734
 GameObject:
