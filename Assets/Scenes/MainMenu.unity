@@ -1619,7 +1619,7 @@ MonoBehaviour:
   soundList:
   - audioName: MenuSong
     clip: {fileID: 8300000, guid: 97ac15028cb96ab49ad8298f0ea112e9, type: 3}
-    volume: 1
+    volume: 0.5
     pitch: 1
     loop: 1
     playOnAwake: 1

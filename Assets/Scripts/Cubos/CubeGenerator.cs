@@ -18,6 +18,11 @@ public class CubeGenerator : MonoBehaviour
     [SerializeField]
     private float radius = 50;
 
+    [Header("Configuración de Bombas")]
+    public float puntosParaBombas = 100f;
+    [Range(0f, 1f)]
+    public float probabilidadBomba = 0.25f;
+
     void Start()
     {
         decreaseFactor = spawnTimer * spawnTimerDecreasePercent;
@@ -47,6 +52,7 @@ public class CubeGenerator : MonoBehaviour
     {
         bool isTutorial = !firstCubeSpawned;
         firstCubeSpawned = true;
+        bool esBomba = false;
 
         CubeController.CutDir tipoElegido = isTutorial
             ? CubeController.CutDir.Horizontal
@@ -63,8 +69,16 @@ public class CubeGenerator : MonoBehaviour
         instance.transform.position = spawnPos;
         instance.transform.rotation = transform.rotation;
 
-        instance.Initialise(isTutorial, tipoElegido, poolKey);
+
+        // Comprobamos si ya tienes 100 o más puntos para poder generar bombas
+        if (!isTutorial && GameManager.Instance != null && GameManager.Instance.CurrentScore >= puntosParaBombas)
+        {
+            esBomba = (Random.value <= probabilidadBomba);
+        }
+
+        instance.Initialise(isTutorial, tipoElegido, poolKey, esBomba);
         instance.gameObject.SetActive(true);
+
     }
 
     void OnDrawGizmos()

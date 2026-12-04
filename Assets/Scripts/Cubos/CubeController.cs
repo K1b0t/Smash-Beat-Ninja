@@ -11,6 +11,8 @@ public class CubeController : MonoBehaviour
         Vertical
     }
 
+    private SoundManager soundManager;
+
     [Header("Configuración Visual y Corte")]
     public CutDir Side = CutDir.Horizontal;
     public SpriteRenderer spriteFlecha; // SpriteRenderer hijo del cubo
@@ -63,6 +65,17 @@ public class CubeController : MonoBehaviour
     [Header("Puntaje")]
     public int Score = 1;
 
+    [Header("Zona de Corte")]
+    [Tooltip("Distancia máxima respecto al jugador/cámara a partir de la cual se permite cortar el cubo")]
+    public float cutThresholdDistance = 5.0f;//distancia mínima en la que se puede cortar el cubo
+    private bool canCutCube = false; // bool que guarda si el cubo es cortable o no.
+
+    [Header("Configuración de Bomba")]
+    public bool isBomb = false;
+    public GameObject NormalCube; // Arrastra aquí la malla/objeto visual del cubo normal
+    public GameObject BombCube;      // Arrastra aquí la malla/objeto visual de la bomba (esfera negra/mecha)
+
+
     private Transform playerTransform;
     private Transform cameraTransform;
     private Vector3 moveDirection;
@@ -76,14 +89,17 @@ public class CubeController : MonoBehaviour
     private void Awake()
     {
         cachedRenderers = GetComponentsInChildren<Renderer>(true);
+        soundManager = GetComponent<SoundManager>();
+
     }
 
-    public void Initialise(bool isTutorial = false, CutDir tipo = CutDir.Horizontal, string key = "Cube")
+    public void Initialise(bool isTutorial = false, CutDir tipo = CutDir.Horizontal, string key = "Cube", bool spawnAsBomb = false)
     {
         KillActiveTweens();
 
         lifetime = 10.0f;
         isTutorialCube = isTutorial;
+        isBomb = spawnAsBomb; // <-- ESTA LÍNEA FALTABA
         Side = tipo;
         poolKey = string.IsNullOrEmpty(key) ? "Cube" : key;
         pauseTrigger = false;
@@ -95,11 +111,27 @@ public class CubeController : MonoBehaviour
 
         SetAllRenderersAlpha(1f);
 
+        canCutCube = false;
+
+        // Alternamos el aspecto visual entre Cubo normal y Bomba
+        if (NormalCube != null) NormalCube.SetActive(!isBomb);
+        if (BombCube != null) BombCube.SetActive(isBomb);
+
         if (spriteFlecha != null)
         {
-            spriteFlecha.sprite = (Side == CutDir.Horizontal)
-                ? spriteHorizontal
-                : spriteVertical;
+            // Si es bomba ocultamos la flecha de dirección
+            spriteFlecha.gameObject.SetActive(!isBomb);
+
+            if (!isBomb)
+            {
+                spriteFlecha.sprite = (Side == CutDir.Horizontal)
+                    ? spriteHorizontal
+                    : spriteVertical;
+
+                Color c = spriteFlecha.color;
+                c.a = 0.35f;
+                spriteFlecha.color = c;
+            }
         }
 
         if (Camera.main != null)
@@ -127,6 +159,12 @@ public class CubeController : MonoBehaviour
         {
             moveDirection = -Vector3.forward;
         }
+        if (spriteFlecha != null)
+        {
+            Color c = spriteFlecha.color;
+            c.a = 0.35f;
+            spriteFlecha.color = c;
+        }
     }
 
     private void Update()
@@ -146,6 +184,14 @@ public class CubeController : MonoBehaviour
             if (distanceToCamera <= tutorialStopDistance)
             {
                 pauseTrigger = true;
+                canCutCube = true;
+
+                if (spriteFlecha != null)
+                {
+                    Color c = spriteFlecha.color;
+                    c.a = 1f;
+                    spriteFlecha.color = c;
+                }
 
                 if (PauseManager.Instance != null)
                 {
@@ -157,9 +203,29 @@ public class CubeController : MonoBehaviour
         if (playerTransform != null)
         {
             distanceToPlayer = Vector3.Distance(transform.position, playerTransform.position);
+
+            if (!isBomb && !canCutCube && distanceToPlayer <= cutThresholdDistance)
+            {
+                canCutCube = true;
+                if (spriteFlecha != null)
+                {
+                    Color c = spriteFlecha.color;
+                    c.a = 1f;
+                    spriteFlecha.color = c;
+                }
+            }
+
             if (distanceToPlayer <= distanciaDerrota)
             {
-                RegistrarFallo(withExitAnimation: false);
+                if (isBomb)
+                {
+                    // La bomba pasó sin que la cortaras: desaparece sin hacer daño
+                    ObjectPooler.EnqueueObject(this, poolKey);
+                }
+                else
+                {
+                    RegistrarFallo(withExitAnimation: false);
+                }
             }
         }
 
@@ -176,6 +242,12 @@ public class CubeController : MonoBehaviour
 
         if (other.gameObject.name == "Mouse_Track" || other.CompareTag("MouseTrack"))
         {
+            if (isBomb)
+            {
+                ExplotarBomba();
+                return;
+            }
+
             MouseFollower follower = other.GetComponent<MouseFollower>();
             MouseFollower.SwipeDirection dir = (follower != null)
                 ? follower.CurrentDirection
@@ -185,7 +257,14 @@ public class CubeController : MonoBehaviour
         }
         else if (other.CompareTag("Player") || other.GetComponentInParent<PlayerController>() != null)
         {
-            RegistrarFallo(withExitAnimation: false);
+            if (isBomb)
+            {
+                ObjectPooler.EnqueueObject(this, poolKey);
+            }
+            else
+            {
+                RegistrarFallo(withExitAnimation: false);
+            }
         }
     }
 
@@ -210,8 +289,14 @@ public class CubeController : MonoBehaviour
 
     public void ProcesarContactoMouse(MouseFollower.SwipeDirection direction)
     {
-        if (yaProcesado || isExiting) return;
+        // Si es bomba y el Raycast de MouseFollower la toca, explota inmediatamente
+        if (isBomb)
+        {
+            ExplotarBomba();
+            return;
+        }
 
+        if (!canCutCube || yaProcesado || isExiting) return;
         MouseFollower.SwipeDirection effectiveDirection = direction;
 
         if (direction != MouseFollower.SwipeDirection.None)
@@ -243,6 +328,7 @@ public class CubeController : MonoBehaviour
         {
             yaProcesado = true;
 
+
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.AddScore(Score);
@@ -253,7 +339,10 @@ public class CubeController : MonoBehaviour
                 CameraDamageFeedback.Instance.PlayGoodCutFeedback();
             }
 
-            // SoundManager.PlayRandomPitch("Slash");
+            if (SoundManager.Instance != null)
+            {
+                SoundManager.Instance.PlayRandomPitch("Slash", 0.9f, 1.15f);
+            }
 
             CortarCubo();
         }
@@ -262,6 +351,18 @@ public class CubeController : MonoBehaviour
             // Swing erróneo: resta vida pero también hace la animación de retroceso + fade out
             RegistrarFallo(withExitAnimation: true);
         }
+    }
+
+    private void ExplotarBomba()
+    {
+        if (yaProcesado || isExiting) return;
+
+        if (SoundManager.Instance != null)
+        {
+            SoundManager.Instance.PlayRandomPitch("Explosion", 0.9f, 1.1f); // Opcional: agrega un sonido "Explosion" al SoundManager
+        }
+
+        RegistrarFallo(withExitAnimation: true);
     }
 
     private void RegistrarFallo(bool withExitAnimation = false)

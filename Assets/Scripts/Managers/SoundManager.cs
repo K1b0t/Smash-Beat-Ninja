@@ -4,6 +4,8 @@ using DG.Tweening;
 public class SoundManager : MonoBehaviour
 {
 
+    public static SoundManager Instance;
+
     public Sound[] soundList;
 
     public string audioToTest;
@@ -11,9 +13,34 @@ public class SoundManager : MonoBehaviour
     public float fadeTimeTest;
     public KeyCode playKey, pauseKey, playPitch, fadeInKey, fadeOutKey;
 
-    private void Start()
+    //private void Start()
+    //{
+    //    for(int i = 0; i < soundList.Length; i++)
+    //    {
+    //        AudioSource audioSource = gameObject.AddComponent<AudioSource>();
+    //        soundList[i].SetupAudioSource(audioSource);
+
+    //        if (soundList[i].playOnAwake)
+    //        {
+    //            audioSource.Play();
+    //        }
+    //    }
+    //    //PlayRandomPitch("Slash");
+    //}
+
+    private void Awake()
     {
-        for(int i = 0; i < soundList.Length; i++)
+        if (Instance == null)
+        {
+            Instance = this;
+        }
+        else
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        for (int i = 0; i < soundList.Length; i++)
         {
             AudioSource audioSource = gameObject.AddComponent<AudioSource>();
             soundList[i].SetupAudioSource(audioSource);
@@ -23,7 +50,6 @@ public class SoundManager : MonoBehaviour
                 audioSource.Play();
             }
         }
-        PlayRandomPitch("Slash");
     }
 
     //Para debugear
@@ -86,13 +112,14 @@ public class SoundManager : MonoBehaviour
 
         Sound sound = FindSound(name);
 
-        if (sound == null)
+        if (sound == null || sound.audioSource == null)
         {
+            Debug.LogWarning($"SoundManager: No se encontró el sonido o AudioSource para '{name}'");
             return;
         }
 
         sound.audioSource.pitch = Random.Range(minPitch, maxPitch);
-        sound.audioSource.Play();
+        sound.audioSource.PlayOneShot(sound.audioSource.clip, sound.volume);
 
     }
 
