@@ -5,6 +5,12 @@ public class CubeGenerator : MonoBehaviour
     public CubeController cube;
     public float spawnTimer = 1.0f;
 
+    [Header("Bomba (Cube 3)")]
+    public string bombPoolKey = "Cube 3";
+    public float puntosParaBombas = 100f;
+    [Range(0f, 1f)]
+    public float probabilidadBomba = 0.25f;
+
     [SerializeField, Range(0, 1)]
     private float spawnTimerDecreasePercent = 0.25f;
 
@@ -17,11 +23,6 @@ public class CubeGenerator : MonoBehaviour
 
     [SerializeField]
     private float radius = 50;
-
-    [Header("Configuración de Bombas")]
-    public float puntosParaBombas = 100f;
-    [Range(0f, 1f)]
-    public float probabilidadBomba = 0.25f;
 
     void Start()
     {
@@ -52,7 +53,6 @@ public class CubeGenerator : MonoBehaviour
     {
         bool isTutorial = !firstCubeSpawned;
         firstCubeSpawned = true;
-        bool esBomba = false;
 
         CubeController.CutDir tipoElegido = isTutorial
             ? CubeController.CutDir.Horizontal
@@ -63,22 +63,31 @@ public class CubeGenerator : MonoBehaviour
         CubeController instance = ObjectPooler.DequeueObject<CubeController>(poolKey);
         if (instance == null) return;
 
+        if (!isTutorial && GameManager.Instance != null && GameManager.Instance.CurrentScore >= puntosParaBombas)
+        {
+            if (Random.value <= probabilidadBomba)
+            {
+                BombController bomb = ObjectPooler.DequeueObject<BombController>(bombPoolKey);
+                if (bomb != null)
+                {
+                    Debug.Log("Bomba spawneada");
+                    Vector3 bombRandomPos = (Random.insideUnitSphere * radius) + transform.position;
+                    bomb.transform.position = new Vector3(bombRandomPos.x, bombRandomPos.y, transform.position.z);
+                    bomb.transform.rotation = transform.rotation;
+                    bomb.Initialise(bombPoolKey);
+                    bomb.gameObject.SetActive(true);
+                }
+            }
+        }
+
         Vector3 randomPos = (Random.insideUnitSphere * radius) + transform.position;
         Vector3 spawnPos = new Vector3(randomPos.x, randomPos.y, transform.position.z);
 
         instance.transform.position = spawnPos;
         instance.transform.rotation = transform.rotation;
 
-
-        // Comprobamos si ya tienes 100 o más puntos para poder generar bombas
-        if (!isTutorial && GameManager.Instance != null && GameManager.Instance.CurrentScore >= puntosParaBombas)
-        {
-            esBomba = (Random.value <= probabilidadBomba);
-        }
-
-        instance.Initialise(isTutorial, tipoElegido, poolKey, esBomba);
+        instance.Initialise(isTutorial, tipoElegido, poolKey);
         instance.gameObject.SetActive(true);
-
     }
 
     void OnDrawGizmos()

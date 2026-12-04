@@ -28,6 +28,8 @@ public class GameManager : MonoBehaviour
     public PlayerController Player;
     public CubeController cubePrefab;
     public CubeController cube1Prefab;
+    public BombController bombPrefab;
+    public int bombPoolSize = 10;
 
     [SerializeField] private float timeToAccelerateCubes = 10f;
     [SerializeField] private float timerToAccelerateCubes = 0;
@@ -53,6 +55,8 @@ public class GameManager : MonoBehaviour
                 m_instance.cubePrefab = cubePrefab;
             if (m_instance.cube1Prefab == null && cube1Prefab != null)
                 m_instance.cube1Prefab = cube1Prefab;
+            if (m_instance.bombPrefab == null && bombPrefab != null)
+                m_instance.bombPrefab = bombPrefab;
 
             Destroy(gameObject);
             return;
@@ -76,6 +80,9 @@ public class GameManager : MonoBehaviour
 
         if (cube1Prefab != null)
             ObjectPooler.SetupPool(cube1Prefab, 10, "Cube 1");
+
+        if (bombPrefab != null)
+            ObjectPooler.SetupPool(bombPrefab, bombPoolSize, "Cube 3");
     }
 
     public void AddScore(int points)

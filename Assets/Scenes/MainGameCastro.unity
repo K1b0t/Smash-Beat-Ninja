@@ -646,11 +646,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CubeGenerator
   cube: {fileID: 4541278996414865474, guid: cbfceb6ee4d4ca54c9677874fee900f4, type: 3}
   spawnTimer: 4
+  bombPoolKey: Cube 3
+  puntosParaBombas: 100
+  probabilidadBomba: 0.07
   spawnTimerDecreasePercent: 0.25
   minSpawnTimer: 0.544
   radius: 7
-  puntosParaBombas: 100
-  probabilidadBomba: 0.1
 --- !u!1 &913819734
 GameObject:
   m_ObjectHideFlags: 0
@@ -1218,6 +1219,8 @@ MonoBehaviour:
   Player: {fileID: 0}
   cubePrefab: {fileID: 4541278996414865474, guid: cbfceb6ee4d4ca54c9677874fee900f4, type: 3}
   cube1Prefab: {fileID: 4541278996414865474, guid: 9f3c3385f39938b478e0dd8a6fd22cb7, type: 3}
+  bombPrefab: {fileID: 8529119039312934523, guid: b8cdd8bdcd700b14cabc31da5d5e2140, type: 3}
+  bombPoolSize: 10
   timeToAccelerateCubes: 10
   timerToAccelerateCubes: 0
 --- !u!4 &1661174441
@@ -1743,8 +1746,8 @@ MonoBehaviour:
     playOnAwake: 1
     audioSource: {fileID: 0}
   - audioName: Slash
-    clip: {fileID: 8300000, guid: fd648768d2a299a47aa4b09e30708f28, type: 3}
-    volume: 0.5
+    clip: {fileID: 8300000, guid: 846d7f3a5e4755640a8cecb0ab7a4cff, type: 3}
+    volume: 0.215
     pitch: 1
     loop: 0
     playOnAwake: 0
