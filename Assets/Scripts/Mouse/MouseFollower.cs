@@ -29,6 +29,10 @@ public class MouseFollower : MonoBehaviour
 
     void Update()
     {
+
+        if (PauseManager.Instance != null && PauseManager.Instance.isMenuPaused)
+            return;
+
         Vector3 mouseScreenPosition = Input.mousePosition;
 
         Vector3 delta = mouseScreenPosition - lastMousePosition;

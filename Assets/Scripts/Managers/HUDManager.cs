@@ -101,4 +101,26 @@ public class HUDManager : MonoBehaviour
         if (instance == this)
             instance = null;
     }
+
+    public void ResumeGameFromHUD()
+    {
+        if (PauseManager.Instance != null)
+        {
+            PauseManager.Instance.UnpauseGame();
+        }
+    }
+
+    public void BackToMenuFromHUD(string menuSceneName)
+    {
+        Time.timeScale = 1f;
+        if (PauseManager.Instance != null)
+        {
+            PauseManager.Instance.ReturnToMainMenu();
+        }
+        else
+        {
+            SceneManager.LoadScene(menuSceneName);
+        }
+    }
+
 }
