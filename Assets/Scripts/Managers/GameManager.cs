@@ -90,6 +90,7 @@ public class GameManager : MonoBehaviour
         if (isFadingToDefeat) return;
 
         CurrentScore += points;
+        GameScraper.Advance(CurrentScore);
         ReflectScore(CurrentScore);
 
         if (CurrentScore > HighScore)
